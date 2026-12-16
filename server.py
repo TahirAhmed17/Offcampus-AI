@@ -31,9 +31,14 @@ def all_roles() -> list[dict]:
                       "kind": "YC startup", "category": co.get("industry") or "Software", "locations": locs or ["Unspecified"],
                       "regions": sources.region_of(locs), "url": f"https://www.ycombinator.com/companies/{co['slug']}/jobs",
                       "terms": [], "sponsorship": "Unknown", "posted": 0, "degrees": [], "yc": co})
+    for r in roles:  # precompute required skills once (ranking was re-deriving them per request)
+        r["_req"] = skills.required_for(r)
     DATA["_all"] = roles
     DATA["_byid"] = {r["id"]: r for r in roles}
     return roles
+
+
+all_roles()  # build the role index at boot, not on the first visitor's request
 
 
 @app.get("/api/health")
@@ -64,15 +69,16 @@ def roles(q: str = "", region: str = "", kind: str = "", yc: bool = False, spons
         if sponsor and r["sponsorship"] not in ("Offers Sponsorship", "Other", "Unknown"): continue
         out.append(r)
     if prof:
-        scored = []
+        scored, memo = [], {}
         for r in out:
-            f = skills.fit(prof["skills"], skills.required_for(r))
+            key = tuple(r["_req"])
+            f = memo.get(key) or memo.setdefault(key, skills.fit(prof["skills"], r["_req"]))
             scored.append({**r, "fit": f["score"], "matched": f["matched"], "missing": f["missing"]})
         scored.sort(key=lambda r: (r["fit"], bool(r.get("yc")), r["posted"]), reverse=True)
         out = scored
     else:
         out.sort(key=lambda r: (r["posted"], bool(r.get("yc"))), reverse=True)
-    return {"total": len(out), "items": out[offset: offset + limit]}
+    return {"total": len(out), "items": [{k: v for k, v in r.items() if k != "_req"} for r in out[offset: offset + limit]]}
 
 
 def read_resume(f: UploadFile | None) -> str:
@@ -136,6 +142,7 @@ def run_case(profile_id: str, role_id: str, request: Request):
     p = store.get("profiles", profile_id)
     all_roles()
     role = DATA["_byid"].get(role_id)
+    role = {k: v for k, v in role.items() if k != "_req"} if role else None
     if not p or not role: raise HTTPException(404, "profile or role not found")
     ok, used, limit = store.usage_ok(p)
     base = str(request.base_url).rstrip("/")

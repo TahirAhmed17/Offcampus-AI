@@ -331,3 +331,4 @@ body.landing:not(.past-hero) .brand i { color: #cfff45; }
 ::selection { background: #cfff45; color: #0d0f1c; }
 .narrate .live-dot { background: var(--accent); box-shadow: none; }
 @media (max-width: 760px) { .hero-in .lede, .hero-in .display { text-shadow: 0 2px 18px rgba(8,10,22,.9); } }
+.list[aria-busy="true"] { opacity: .45; transition: opacity .2s; }

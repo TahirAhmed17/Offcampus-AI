@@ -70,12 +70,12 @@ def company_intel_agent(s: CaseState) -> CaseState:
     jd = None
     emit("company_intel", "tool", f"fetch_job_board('{role['company']}') via Ashby / Greenhouse / Lever")
     try:
-        jd = sources.fetch_jd(role["company"])
+        jd = sources.fetch_jd(role["company"], role["title"])
     except Exception:
         jd = None
     emit("company_intel", "observation", "Found public job descriptions." if jd else "No public ATS board; using YC profile and listing.")
     base = {"name": role["company"], "one_liner": yc.get("one_liner") or "", "description": yc.get("description") or "",
-            "batch": yc.get("batch"), "team_size": yc.get("team_size"), "website": yc.get("website"), "jd": (jd or "")[:2500]}
+            "batch": yc.get("batch"), "team_size": yc.get("team_size"), "website": yc.get("website"), "jd": (jd or "")[:3000]}
     if llm.enabled():
         try:
             out = llm.chat_json(

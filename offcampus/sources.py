@@ -1,6 +1,7 @@
 """Live job-data sources: SimplifyJobs internship list, YC hiring companies, ATS boards."""
 from __future__ import annotations
 import json, re, time
+from html import unescape as html_unescape
 from pathlib import Path
 import httpx
 
@@ -81,24 +82,43 @@ def load(refresh: bool = False) -> dict:
     return json.loads(SNAPSHOT.read_text())
 
 
-def fetch_jd(company: str) -> str | None:
-    """Try public ATS boards (Ashby, Greenhouse, Lever) for the company's open roles text."""
+_JD_CACHE: dict[str, str | None] = {}
+
+
+def fetch_jd(company: str, title: str = "") -> str | None:
+    """Find the company's public ATS board (Ashby, Greenhouse, Lever) and return the posting that best
+    matches the role title, plus a few other open titles for context. Cached per company+title."""
+    from rapidfuzz import fuzz
+    key = f"{norm(company)}|{title.lower()}"
+    if key in _JD_CACHE: return _JD_CACHE[key]
     slug = norm(company)
-    tries = [
-        (f"https://api.ashbyhq.com/posting-api/job-board/{slug}", "ashby"),
-        (f"https://boards-api.greenhouse.io/v1/boards/{slug}/jobs?content=true", "gh"),
-        (f"https://api.lever.co/v0/postings/{slug}?mode=json", "lever"),
-    ]
-    with httpx.Client(timeout=8, headers=UA) as c:
-        for url, kind in tries:
+    best = lambda jobs, get: max(jobs, key=lambda j: fuzz.token_set_ratio(title, get(j))) if jobs else None
+    clean = lambda h: re.sub(r"\s+", " ", re.sub("<[^>]+>", " ", html_unescape(h or "")))
+    out = None
+    with httpx.Client(timeout=6, headers=UA) as c:
+        try:
+            r = c.get(f"https://api.ashbyhq.com/posting-api/job-board/{slug}")
+            if r.status_code == 200 and r.json().get("jobs"):
+                jobs = r.json()["jobs"]; j = best(jobs, lambda x: x["title"])
+                out = f"[ashby] {j['title']}: {(j.get('descriptionPlain') or '')[:2200]}\nOther roles: " + ", ".join(x["title"] for x in jobs[:12])
+        except Exception:
+            pass
+        if not out:
             try:
-                r = c.get(url)
-                if r.status_code != 200: continue
-                d = r.json()
-                if kind == "ashby": jobs = [f"{j['title']}: {j.get('descriptionPlain','')[:700]}" for j in d.get("jobs", [])[:4]]
-                elif kind == "gh": jobs = [f"{j['title']}: {re.sub('<[^>]+>',' ',j.get('content',''))[:700]}" for j in d.get("jobs", [])[:4]]
-                else: jobs = [f"{j['text']}: {j.get('descriptionPlain','')[:700]}" for j in d[:4]]
-                if jobs: return f"[{kind}] " + "\n".join(jobs)
+                r = c.get(f"https://boards-api.greenhouse.io/v1/boards/{slug}/jobs")  # titles only: small payload
+                if r.status_code == 200 and r.json().get("jobs"):
+                    jobs = r.json()["jobs"]; j = best(jobs, lambda x: x["title"])
+                    d = c.get(f"https://boards-api.greenhouse.io/v1/boards/{slug}/jobs/{j['id']}").json()
+                    out = f"[greenhouse] {j['title']}: {clean(d.get('content'))[:2200]}\nOther roles: " + ", ".join(x["title"] for x in jobs[:12])
             except Exception:
-                continue
-    return None
+                pass
+        if not out:
+            try:
+                r = c.get(f"https://api.lever.co/v0/postings/{slug}?mode=json")
+                if r.status_code == 200 and r.json():
+                    jobs = r.json(); j = best(jobs, lambda x: x["text"])
+                    out = f"[lever] {j['text']}: {(j.get('descriptionPlain') or '')[:2200]}\nOther roles: " + ", ".join(x["text"] for x in jobs[:12])
+            except Exception:
+                pass
+    _JD_CACHE[key] = out
+    return out

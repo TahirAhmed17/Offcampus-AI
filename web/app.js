@@ -167,8 +167,14 @@ function viewStart() {
     </div>
     <div><label for="resume">Resume (PDF or TXT)</label><input id="resume" name="resume" type="file" accept=".pdf,.txt,.md"></div>
     <div><label for="resume_text">…or paste resume / skills</label><textarea id="resume_text" name="resume_text" placeholder="Python, React, SQL. Built a RAG chatbot with FastAPI and LangGraph…"></textarea></div>
-    <div class="row"><button class="btn accent" type="submit">Save and find my roles</button><span class="muted" id="pf-status" role="status"></span></div>
+    <div class="row"><button class="btn accent" type="submit">Save and find my roles</button><button class="btn ghost" type="button" id="sample">Try a sample profile</button><span class="muted" id="pf-status" role="status"></span></div>
   </form>`;
+  $("#sample").addEventListener("click", () => {
+    $("#name").value = "Aarav Mehta"; $("#headline").value = "CS junior · builds AI agents and web apps";
+    $("#github").value = "tiangolo"; $("#links").value = "https://github.com/tiangolo";
+    $("#resume_text").value = "Skills: Python, TypeScript, React, Node.js, SQL, PostgreSQL, Docker, Git, FastAPI, LangGraph, machine learning, pandas.\nProjects: RAG study assistant (LangGraph + FastAPI); expense tracker (React + Node.js); Kaggle churn model (scikit-learn).";
+    toast("Sample profile filled. Press Save to continue.");
+  });
   $("#pf").addEventListener("submit", async (e) => {
     e.preventDefault();
     const fd = new FormData(e.target);
@@ -212,11 +218,15 @@ async function viewRoles() {
   $("#more").addEventListener("click", () => { rolesState.offset += 40; loadRoles(false); });
   loadRoles(true);
 }
+let rolesSeq = 0;
 async function loadRoles(reset) {
+  const seq = ++rolesSeq;
   const p = new URLSearchParams({ q: rolesState.q, region: rolesState.region, kind: rolesState.kind, yc: rolesState.yc, sponsor: rolesState.sponsor, offset: rolesState.offset, limit: 40, profile_id: store.pid || "" });
+  const list0 = $("#list"); if (reset && list0) list0.setAttribute("aria-busy", "true");
   const d = await api(`/api/roles?${p}`);
   const list = $("#list");
-  if (!list) return;
+  if (!list || seq !== rolesSeq) return; // a newer filter request superseded this one
+  list.removeAttribute("aria-busy");
   if (reset) list.innerHTML = "";
   $("#count").textContent = `${d.total.toLocaleString()} roles`;
   list.insertAdjacentHTML("beforeend", d.items.map((r) => `
@@ -278,7 +288,8 @@ function viewCase(roleId) {
   const feed = $("#feed");
   const started = {}; let current = null;
   const mark = (id, cls) => { const n = $(`#n-${id}`); if (n) { n.classList.remove("active"); n.classList.add(cls); } };
-  const es = new EventSource(`/api/case?profile_id=${encodeURIComponent(store.pid)}&role_id=${encodeURIComponent(roleId)}`);
+  currentES?.close();
+  const es = (currentES = new EventSource(`/api/case?profile_id=${encodeURIComponent(store.pid)}&role_id=${encodeURIComponent(roleId)}`));
   es.addEventListener("start", (e) => { const d = JSON.parse(e.data); feed.insertAdjacentHTML("beforeend", `<div><span class="a">system</span><span>Run started · ${d.mode === "llm" ? "model " + esc(d.model) : "offline mode (deterministic agents)"}</span></div>`); });
   es.addEventListener("trace", (e) => {
     const d = JSON.parse(e.data);
@@ -408,6 +419,7 @@ function viewPricing() {
 // ------------------------------------------------------------------ router
 async function route() {
   const h = location.hash.replace(/^#/, "") || "/";
+  currentES?.close(); currentES = null;
   if (h !== "/") { document.body.classList.remove("landing", "past-hero"); globe?.dispose(); globe = null; window.ScrollTrigger?.getAll().forEach((t) => t.kill()); }
   document.querySelectorAll(".nav a").forEach((a) => a.toggleAttribute("aria-current", a.getAttribute("href") === "#" + h.split("?")[0]));
   if (a11yFocus) main.focus({ preventScroll: true });
@@ -418,6 +430,7 @@ async function route() {
   return swap(views[h.split("?")[0]] || viewLanding);
 }
 let a11yFocus = false;
+let currentES = null;
 document.addEventListener("click", (e) => {
   const b = e.target.closest("[data-copy]");
   if (b) { navigator.clipboard.writeText(b.dataset.copy); toast("Copied"); }
