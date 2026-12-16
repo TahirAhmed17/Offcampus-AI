@@ -128,8 +128,9 @@ Open to a 15-minute chat?</p></div>
   const mobile = matchMedia("(max-width: 760px)").matches;
   import("/vendor/globe.js").then(({ initGlobe }) => {
     if (!$("#globe")) return;
-    globe = initGlobe($("#globe"), { mobile, reduced });
-    new IntersectionObserver(([e]) => (e.isIntersecting ? globe.resume() : globe.pause())).observe($("#hero"));
+    const g = (globe = initGlobe($("#globe"), { mobile, reduced }));
+    const io = new IntersectionObserver(([e]) => { if (globe !== g) return io.disconnect(); e.isIntersecting ? g.resume() : g.pause(); });
+    io.observe($("#hero"));
   }).catch(() => {});
 
   const gsap = window.gsap;

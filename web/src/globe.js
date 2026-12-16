@@ -32,7 +32,7 @@ export function initGlobe(canvas, { mobile = false, reduced = false } = {}) {
 
   // fibonacci sphere of "people" dots
   const N = mobile ? 1400 : 2600, pos = [], col = [];
-  const paper = new Color("#efe9dc"), dim = new Color("#6b665b");
+  const paper = new Color("#eeeef2"), dim = new Color("#4a4f7a");
   for (let i = 0; i < N; i++) {
     const y = 1 - (i / (N - 1)) * 2, rad = Math.sqrt(1 - y * y), th = Math.PI * (3 - Math.sqrt(5)) * i;
     pos.push(Math.cos(th) * rad * R, y * R, Math.sin(th) * rad * R);
@@ -48,13 +48,13 @@ export function initGlobe(canvas, { mobile = false, reduced = false } = {}) {
     const p = new Points(gg, new PointsMaterial({ size, color, map: tex, transparent: true, blending: AdditiveBlending, depthWrite: false }));
     world.add(p); return p;
   };
-  hub(STUDENTS, "#4fbf86", .16); hub(COMPANIES, "#f08a3c", .2);
+  hub(STUDENTS, "#cfff45", .16); hub(COMPANIES, "#ff7a45", .2);
 
   // animated arcs: student -> company, with a travelling pulse
   const arcs = [];
   const pulseGeo = new BufferGeometry(); const PULSES = 14;
   pulseGeo.setAttribute("position", new Float32BufferAttribute(new Array(PULSES * 3).fill(0), 3));
-  const pulses = new Points(pulseGeo, new PointsMaterial({ size: .14, color: "#fff4dc", map: tex, transparent: true, blending: AdditiveBlending, depthWrite: false }));
+  const pulses = new Points(pulseGeo, new PointsMaterial({ size: .14, color: "#ffffff", map: tex, transparent: true, blending: AdditiveBlending, depthWrite: false }));
   world.add(pulses);
   function spawn() {
     const s = STUDENTS[(Math.random() * STUDENTS.length) | 0], c = COMPANIES[(Math.random() * COMPANIES.length) | 0];
@@ -62,7 +62,7 @@ export function initGlobe(canvas, { mobile = false, reduced = false } = {}) {
     const mid = a.clone().add(b).multiplyScalar(.5); const h = R + a.distanceTo(b) * .55; mid.setLength(h);
     const curve = new QuadraticBezierCurve3(a, mid, b); const pts = curve.getPoints(64);
     const geo = new BufferGeometry().setFromPoints(pts); geo.setDrawRange(0, 0);
-    const line = new Line(geo, new LineBasicMaterial({ color: Math.random() < .5 ? "#4fbf86" : "#f08a3c", transparent: true, opacity: .9, blending: AdditiveBlending }));
+    const line = new Line(geo, new LineBasicMaterial({ color: Math.random() < .5 ? "#cfff45" : "#ff7a45", transparent: true, opacity: .9, blending: AdditiveBlending }));
     world.add(line); arcs.push({ line, curve, t: 0, speed: .35 + Math.random() * .35 });
   }
   for (let i = 0; i < (mobile ? 5 : 9); i++) { spawn(); arcs[i].t = Math.random(); }

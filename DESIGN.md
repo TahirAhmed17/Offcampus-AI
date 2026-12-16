@@ -3,22 +3,21 @@
 Structured per the Stitch `design-md` format; direction chosen per `gemini-frontend-design` (one committed, tailored direction; no generic AI-dashboard tropes).
 
 ## 1. Visual Theme & Atmosphere
-**"Editorial dossier."** Calm, credible, premium: a case file a founder would actually read. Warm paper, near-black ink, generous whitespace, hairline rules instead of heavy boxes. One accent colour, reserved for primary action and positive state. Motion lives only where work is happening (the agent graph pulse); everything else is still.
+**"Midnight cobalt and electric lime."** A blue-black night stage for the 3D talent globe (students in lime, startups in apricot, live arcs between them), then bone-white editorial sections with a cobalt action colour. A serif display face gives it a premium, human feel; mono labels make it read as precise and data-driven. Motion lives where work is happening: the globe, the scroll story and the live agent graph. Everything is still when reduced motion is on.
 
 ## 2. Color Palette & Roles
 | Token | Hex | Role |
 |---|---|---|
-| `--paper` | `#F6F3EC` | Page background (warm paper) |
-| `--paper-2` | `#EFEADF` | Subtle fills, board columns, tags |
-| `--card` | `#FFFDF8` | Raised surfaces |
-| `--ink` | `#16140F` | Primary text, dark buttons, rules |
-| `--ink-2` | `#3A362D` | Body copy |
-| `--muted` | `#6B665B` | Secondary text (AA on paper) |
-| `--line` / `--line-2` | `#E2DCCF` / `#CFC7B6` | Hairlines, input borders |
-| `--accent` | `#1F5C3F` | Deep "signal green": primary CTA, matched skills, high fit |
-| `--accent-soft` | `#E3EEE6` | Accent tint backgrounds |
-| `--warn` / `--warn-soft` | `#8A4B00` / `#F6E9D6` | Missing skills, low fit, notices |
-| `--yc` | `#B4480F` | YC batch tag only |
+| `--night` | `#080A16` | Hero, CTA band and footer on the landing page |
+| lime (signal) | `#CFFF45` | On dark only: primary CTA, live dots, emphasized word, student nodes |
+| apricot | `#FF7A45` | Startup and company nodes in the globe; YC tags (`--yc` `#C2410C` on light) |
+| `--paper` / `--paper-2` | `#F3F1EA` / `#E9E7DF` | Light sections (bone) |
+| `--card` | `#FDFCF8` | Raised surfaces |
+| `--ink` / `--ink-2` | `#0D0F1C` / `#2E3142` | Text, dark buttons, the agent trace panel |
+| `--muted` | `#5C5F72` | Secondary text (AA on paper) |
+| `--accent` | `#3340FF` | Cobalt: actions, matched skills, progress, high fit on light |
+| `--accent-soft` | `#E6E8FF` | Accent tint |
+| `--warn` / `--warn-soft` | `#A3360F` / `#FDE6DB` | Missing skills, low fit |
 
 ## 3. Typography Rules
 - **Display:** Instrument Serif, used tight (`-0.025em`) and large (44–92px). Italic plus accent for the single emphasized word.
