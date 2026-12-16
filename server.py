@@ -7,10 +7,12 @@ import httpx
 from fastapi import FastAPI, File, Form, HTTPException, Request, UploadFile
 from fastapi.responses import FileResponse, HTMLResponse, StreamingResponse
 from fastapi.staticfiles import StaticFiles
+from fastapi.middleware.gzip import GZipMiddleware
 
 from offcampus import graph, llm, skills, sources, store
 
 app = FastAPI(title="Offcampus", version="1.0")
+app.add_middleware(GZipMiddleware, minimum_size=1024)
 WEB = Path(__file__).parent / "web"
 DATA = sources.load(refresh=os.getenv("REFRESH_ON_START") == "1")
 

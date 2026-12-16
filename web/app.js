@@ -25,55 +25,128 @@ async function loadProfile() {
   return profile;
 }
 const logo = (co, yc) => yc?.logo ? `<span class="logo"><img src="${esc(yc.logo)}" alt="" loading="lazy" referrerpolicy="no-referrer"></span>` : `<span class="logo" aria-hidden="true">${esc(co[0])}</span>`;
+const batch = (b) => (b || "").replace(/^(Winter|Summer|Fall|Spring) (\d{2})(\d{2})$/, (_, t, c, y) => ({ Winter: "W", Summer: "S", Fall: "F", Spring: "X" })[t] + y);
 const fitCls = (n) => (n >= 75 ? "hi" : n < 50 ? "lo" : "");
 
 // ------------------------------------------------------------------ views
+let globe = null;
+const AGENT_STORY = [
+  ["Profile", "Reads your resume and GitHub, and links every skill to proof: a repo, a project, a role.", "evidence map"],
+  ["Company Intel", "Pulls the company's live job boards and YC profile to learn what they build and need.", "Ashby · Greenhouse · Lever · YC"],
+  ["Match & Gap", "Scores your fit with deterministic skill matching, so the number is explainable, not guessed.", "fit score → route"],
+  ["Proof Architect", "Low fit? Designs a 1–3 day project around that company's product to close the gap.", "branch A"],
+  ["Proof Mapper", "Strong fit? Picks your best existing repo and reframes it for the role.", "branch B"],
+  ["Outreach Writer", "Writes a founder email under 100 words, a DM and two follow-ups, using only your evidence.", "drafts"],
+  ["Critic", "Checks length, clichés, invented claims. Fails? Sends it back. Up to three drafts.", "self-correction loop"],
+  ["Proof Page Builder", "Publishes a one-page dossier the founder opens from your email, plus interview prep.", "shareable link"],
+];
 async function viewLanding() {
   const s = await api("/api/stats").catch(() => ({ roles: 0, internships: 0, yc_companies: 0 }));
+  document.body.classList.add("landing");
   main.innerHTML = `
-  <section class="hero">
-    <div>
-      <p class="eyebrow">The anti-placement cell · worldwide</p>
-      <h1 class="display" style="margin-top:18px">Land your first internship with <em>proof</em>, not a pile of applications.</h1>
-      <p class="lede" style="margin-top:22px">Offcampus finds live roles at YC and high-growth startups, then a team of AI agents builds your case for each one: a company-specific proof project, a one-page Proof Page, and a founder email under 100 words.</p>
-      <div class="row cta"><a class="btn accent" href="#/start">Build my profile, free</a><a class="btn ghost" href="#/roles">Browse live roles</a></div>
+  <section class="hero3d" id="hero">
+    <canvas id="globe" aria-hidden="true"></canvas>
+    <div class="hero-in">
+      <p class="eyebrow light reveal">The anti-placement cell · worldwide</p>
+      <h1 class="display light reveal">Your first internship,<br>earned with <em>proof</em>.</h1>
+      <p class="lede light reveal">Live roles at YC and high-growth startups across the US, UK, Europe, India and beyond. Eight AI agents build your case for each one: a proof project, a Proof Page, and a founder email that gets read.</p>
+      <div class="row reveal" style="margin-top:28px"><a class="btn paper" href="#/start">Build my profile, free</a><a class="btn line-light" href="#/roles">Browse ${s.roles.toLocaleString()} live roles</a></div>
     </div>
-    <div class="ticker" aria-label="Live data">
-      <div><span class="muted">Live roles indexed</span><b>${s.roles.toLocaleString()}</b></div>
-      <div><span class="muted">Internships open now</span><b>${s.internships.toLocaleString()}</b></div>
-      <div><span class="muted">YC startups hiring</span><b>${s.yc_companies.toLocaleString()}</b></div>
-      <div><span class="muted">Countries &amp; remote</span><b>US · UK · EU · IN · CA</b></div>
+    <aside class="livecard reveal" aria-label="Live opportunities">
+      <p class="eyebrow light"><span class="live-dot"></span> Live · hiring now</p>
+      <ul id="ticker"></ul>
+    </aside>
+    <div class="hero-stats">
+      <div><b data-count="${s.roles}">0</b><span>live roles</span></div>
+      <div><b data-count="${s.internships}">0</b><span>internships</span></div>
+      <div><b data-count="${s.yc_companies}">0</b><span>YC startups hiring</span></div>
+      <div><b>8</b><span>AI agents per case</span></div>
     </div>
   </section>
-  <hr class="rule">
-  <p class="eyebrow">How it works</p>
-  <h2 class="h2" style="margin:12px 0 22px">Fewer, better applications, each one with proof.</h2>
-  <div class="steps">
-    <div><span class="n">01</span><h3 class="h3">Profile with evidence</h3><p>Upload your resume and GitHub. Every skill is linked to a repo or project that proves it.</p></div>
-    <div><span class="n">02</span><h3 class="h3">Live, ranked roles</h3><p>Internships and YC startups worldwide, ranked by an explainable fit score. Filter by region, remote and visa.</p></div>
-    <div><span class="n">03</span><h3 class="h3">Make my case</h3><p>Eight agents research the company, design a weekend proof project, write outreach and critique it.</p></div>
-    <div><span class="n">04</span><h3 class="h3">Ship, send, track</h3><p>Share your Proof Page with the founder, move it through your pipeline, prep for the interview.</p></div>
-  </div>
-  <hr class="rule">
-  <p class="eyebrow">The agent team</p>
-  <h2 class="h2" style="margin:12px 0 22px">A placement cell that works for one student: you.</h2>
-  <div class="agents">
-    ${[["Profile", "Verifies every skill against your GitHub."], ["Company Intel", "Reads the company's job boards and YC profile."], ["Match & Gap", "Deterministic fit score and routing decision."], ["Proof Architect", "Designs a 1–3 day project for that company."], ["Proof Mapper", "Reframes your best existing project for the role."], ["Outreach Writer", "Founder email under 100 words, DM, two follow-ups."], ["Critic", "Rule checks plus judge; sends drafts back until they pass."], ["Page Builder", "Public Proof Page and interview questions."]]
-      .map(([t, d]) => `<div class="card"><h3 class="h3">${t}</h3><p>${d}</p></div>`).join("")}
-  </div>
-  <hr class="rule">
-  <p class="eyebrow">Why not the usual way</p>
-  <h2 class="h2" style="margin:12px 0 22px">Built against what isn't working.</h2>
-  <div class="card" style="overflow-x:auto"><table class="compare">
-    <thead><tr><th>Approach</th><th>What you send</th><th>Reach</th><th>Cost</th></tr></thead>
-    <tbody>
-      <tr><td>Campus placement cell / Handshake</td><td>Resume</td><td>Only partner colleges</td><td>Free, if you're in</td></tr>
-      <tr><td>Auto-apply bots</td><td>Hundreds of identical resumes</td><td>Everywhere, ignored</td><td>~$40 / month</td></tr>
-      <tr><td>Cold-email tools</td><td>A message with nothing behind it</td><td>Often one country</td><td>Weekly plans</td></tr>
-      <tr class="us"><td><b>Offcampus</b></td><td><b>Proof project + Proof Page + short founder email</b></td><td>Worldwide, YC-first</td><td>Free · $12 / month</td></tr>
-    </tbody></table></div>
-  <hr class="rule">
-  <div class="row" style="justify-content:space-between"><h2 class="h2">Your first offer starts with one case.</h2><a class="btn accent" href="#/start">Get started free</a></div>`;
+
+  <section class="band">
+    <p class="eyebrow reveal">The problem</p>
+    <h2 class="h2 big reveal">Placement cells only open doors for some campuses. Job boards bury you under a thousand resumes. <span class="muted">Startups just want to see what you can build.</span></h2>
+  </section>
+
+  <section class="story" id="story">
+    <div class="story-pin">
+      <p class="eyebrow">How a case gets made</p>
+      <h2 class="h2">One click.<br>Eight agents.</h2>
+      <p class="lede" style="font-size:16px">Watch it happen live: every agent's reasoning, tool call and decision streams to your screen.</p>
+      <div class="story-count"><b id="story-n">01</b><span>/ 08</span></div>
+      <div class="story-bar"><span id="story-fill"></span></div>
+    </div>
+    <ol class="story-steps">
+      ${AGENT_STORY.map(([t, d, tag], i) => `<li class="step" data-i="${i}"><span class="step-n">${String(i + 1).padStart(2, "0")}</span><div><h3>${t}</h3><p>${d}</p><span class="tag">${tag}</span></div></li>`).join("")}
+    </ol>
+  </section>
+
+  <section class="band">
+    <p class="eyebrow reveal">What you walk away with</p>
+    <h2 class="h2 reveal" style="margin:12px 0 32px">A Proof Pack for every role.</h2>
+    <div class="pack">
+      <div class="pcard tilt reveal"><p class="eyebrow">Fit &amp; gaps</p><div class="gauge"><b>86</b><span class="muted">/ 100</span></div><div class="bar-meter"><span style="width:86%"></span></div><div class="chips"><span class="chip ok">✓ python</span><span class="chip ok">✓ react</span><span class="chip ok">✓ sql</span><span class="chip no">+ aws</span></div></div>
+      <div class="pcard tilt reveal"><p class="eyebrow">Proof project · 2 days</p><h3 class="h2" style="font-size:28px;margin:6px 0">Listing Sync Dashboard</h3><p class="muted" style="font-size:14px;margin:0">Designed around the company's real product. Milestones, stack and ship checklist included.</p></div>
+      <div class="pcard tilt reveal"><p class="eyebrow">Founder email · 52 words</p><p style="font-size:14px;margin:8px 0 0;white-space:pre-line">Hi Zentail team,
+I'm building a listing-sync prototype for your workflow. Case and demo: offcampus.app/p/…
+Open to a 15-minute chat?</p></div>
+      <div class="pcard tilt reveal dark"><p class="eyebrow light">Public Proof Page</p><h3 class="h2 light" style="font-size:30px;margin:6px 0">Priya <em>for</em> Zentail</h3><p style="font-size:14px;margin:0;color:#cfc8b8">The one link a founder needs. Every skill backed by evidence.</p></div>
+    </div>
+  </section>
+
+  <section class="band">
+    <p class="eyebrow reveal">Why not the usual way</p>
+    <div class="vs">
+      ${[["Placement cell", "Only partner campuses", "Resume"], ["Auto-apply bots", "Spray hundreds, get ignored", "~$40/mo"], ["Cold-email tools", "A message with nothing behind it", "Weekly plans"]].map(([a, b, c]) => `<div class="vs-item reveal"><h3>${a}</h3><p>${b}</p><span class="muted mono">${c}</span></div>`).join("")}
+      <div class="vs-item us reveal"><h3>Offcampus</h3><p>Proof project + Proof Page + a short founder email. Worldwide, YC-first.</p><span class="mono">Free · $12/mo</span></div>
+    </div>
+  </section>
+
+  <section class="cta-band">
+    <h2 class="display light" style="font-size:clamp(40px,6vw,76px)">Stop applying.<br>Start <em>proving</em>.</h2>
+    <a class="btn paper" href="#/start" style="margin-top:28px">Make my first case, free</a>
+  </section>`;
+
+  // live ticker from real YC roles
+  api("/api/roles?yc=true&limit=60").then((d) => {
+    const ul = $("#ticker"); if (!ul) return;
+    const seen = new Set(); const items = d.items.filter((r) => r.yc && !seen.has(r.company) && seen.add(r.company));
+    let k = 0;
+    const push = () => {
+      if (!document.body.contains(ul)) return;
+      const r = items[k++ % items.length];
+      ul.insertAdjacentHTML("afterbegin", `<li>${logo(r.company, r.yc)}<div><b>${esc(r.company)}</b> <span class="tag yc">YC ${esc(batch(r.yc.batch))}</span><br><span>${esc(r.yc.one_liner || r.title)}</span></div></li>`);
+      while (ul.children.length > 4) ul.lastElementChild.remove();
+      window.gsap?.from(ul.firstElementChild, { y: -14, opacity: 0, duration: .5, ease: "power2.out" });
+    };
+    push(); push(); push();
+    const t = setInterval(() => (document.body.contains(ul) ? push() : clearInterval(t)), 2600);
+  }).catch(() => {});
+
+  const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const mobile = matchMedia("(max-width: 760px)").matches;
+  import("/vendor/globe.js").then(({ initGlobe }) => {
+    if (!$("#globe")) return;
+    globe = initGlobe($("#globe"), { mobile, reduced });
+    new IntersectionObserver(([e]) => (e.isIntersecting ? globe.resume() : globe.pause())).observe($("#hero"));
+  }).catch(() => {});
+
+  const gsap = window.gsap;
+  if (!gsap || reduced) { document.querySelectorAll("[data-count]").forEach((b) => (b.textContent = (+b.dataset.count).toLocaleString())); return; }
+  gsap.registerPlugin(window.ScrollTrigger);
+  ScrollTrigger.getAll().forEach((t) => t.kill());
+  gsap.from(".hero-in .reveal, .livecard", { y: 28, opacity: 0, duration: 1, stagger: .1, ease: "power3.out" });
+  document.querySelectorAll("[data-count]").forEach((b) => { const o = { v: 0 }; gsap.to(o, { v: +b.dataset.count, duration: 2, ease: "power2.out", delay: .4, onUpdate: () => (b.textContent = Math.round(o.v).toLocaleString()) }); });
+  ScrollTrigger.create({ trigger: "#hero", start: "top top", end: "bottom top", scrub: true, onUpdate: (st) => globe?.setScroll(st.progress), onLeave: () => document.body.classList.add("past-hero"), onEnterBack: () => document.body.classList.remove("past-hero") });
+  gsap.utils.toArray(".band .reveal, .vs-item, .cta-band > *").forEach((el) => gsap.from(el, { y: 40, opacity: 0, duration: .9, ease: "power3.out", scrollTrigger: { trigger: el, start: "top 88%" } }));
+  gsap.utils.toArray(".pcard").forEach((el, i) => gsap.from(el, { y: 80, rotateX: -18, opacity: 0, duration: 1, delay: i * .08, ease: "power3.out", scrollTrigger: { trigger: ".pack", start: "top 80%" } }));
+  const steps = gsap.utils.toArray(".step");
+  steps.forEach((el, i) => ScrollTrigger.create({
+    trigger: el, start: "top 55%", end: "bottom 55%",
+    onToggle: (st) => { if (st.isActive) { steps.forEach((s) => s.classList.toggle("on", s === el)); $("#story-n").textContent = String(i + 1).padStart(2, "0"); } },
+  }));
+  gsap.to("#story-fill", { scaleY: 1, ease: "none", scrollTrigger: { trigger: ".story-steps", start: "top 55%", end: "bottom 55%", scrub: true } });
 }
 
 function viewStart() {
@@ -151,7 +224,7 @@ async function loadRoles(reset) {
       <div>
         <div class="t">${esc(r.title)} <span class="muted" style="font-weight:400">· ${esc(r.company)}</span></div>
         <div class="meta">
-          ${r.yc ? `<span class="tag yc">YC ${esc((r.yc.batch || "").replace("Winter ", "W").replace("Summer ", "S").replace("Fall ", "F").replace("Spring ", "X"))}</span>` : ""}
+          ${r.yc ? `<span class="tag yc">YC ${esc(batch(r.yc.batch))}</span>` : ""}
           <span class="tag">${esc(r.kind)}</span>
           ${r.sponsorship === "Offers Sponsorship" ? `<span class="tag sp">Sponsors visa</span>` : ""}
           <span>${esc(r.locations.slice(0, 2).join(" · "))}${r.locations.length > 2 ? ` +${r.locations.length - 2}` : ""}</span>
@@ -172,21 +245,34 @@ const NODES = [
   ["proof_architect", "Proof Architect"], ["proof_mapper", "Proof Mapper"], ["outreach", "Outreach Writer"],
   ["critic", "Critic"], ["page_builder", "Proof Page Builder"],
 ];
+const FLOW = [["profile"], ["company_intel"], ["match"], ["proof_architect", "proof_mapper"], ["outreach", "critic"], ["page_builder"]];
+const SAY = {
+  profile: "Profile agent is linking each of your skills to evidence…",
+  company_intel: "Company Intel is reading the company's job boards and YC profile…",
+  match: "Match & Gap is scoring your fit and deciding the route…",
+  proof_architect: "Proof Architect is designing a weekend project for this company…",
+  proof_mapper: "Proof Mapper is reframing your best project for this role…",
+  outreach: "Outreach Writer is drafting a founder email under 100 words…",
+  critic: "Critic is checking the draft for claims, clichés and length…",
+  page_builder: "Building your public Proof Page and interview prep…",
+};
 function viewCase(roleId) {
   if (!profile) { toast("Add your profile first"); location.hash = "#/start"; return; }
   main.innerHTML = `
   <p class="eyebrow">Make my case</p>
-  <h1 class="h2" id="case-title" style="margin:10px 0 22px">Agents at work…</h1>
-  <div class="case">
-    <aside class="card graph" aria-label="Agent workflow">
-      <p class="eyebrow" style="margin-bottom:10px">Workflow · LangGraph</p>
-      ${NODES.map(([id, label], i) => `${i ? '<div class="edge"></div>' : ""}<div class="node" id="n-${id}"><span class="dot"></span><span>${label}</span><span class="ms"></span></div>${id === "match" ? '<p class="branch">fit ≥ 75 → Mapper · else → Architect</p>' : ""}${id === "critic" ? '<p class="branch">fails → revise (≤3 drafts)</p>' : ""}`).join("")}
-      <p class="mono muted" id="drafts" style="margin-top:12px"></p>
-    </aside>
-    <div class="out">
-      <div class="feed" id="feed" role="log" aria-live="polite" aria-label="Agent activity"></div>
-      <div id="result"></div>
+  <h1 class="h2" id="case-title" style="margin:10px 0 18px">Agents at work…</h1>
+  <section class="flow card" aria-label="Agent workflow">
+    <div class="flow-head"><p class="eyebrow">Live workflow · LangGraph</p><span class="mono muted" id="drafts"></span></div>
+    <div class="flow-track">
+      ${FLOW.map((col) => `<div class="flow-col">${col.map((id) => { const n = NODES.find((x) => x[0] === id); return `<div class="node" id="n-${id}"><span class="dot"></span><span class="nl">${n[1]}</span><span class="ms"></span></div>`; }).join("")}</div>`).join('<span class="flow-arrow" aria-hidden="true"></span>')}
     </div>
+    <div class="flow-legend mono muted"><span>fit ≥ 75 → Mapper, else Architect</span><span>Critic fails → back to Writer (≤ 3 drafts)</span></div>
+    <div class="narrate"><span class="live-dot"></span><p id="narration">Starting the agent team…</p></div>
+    <div class="progress"><span id="prog"></span></div>
+  </section>
+  <div class="case">
+    <div class="out" id="result"></div>
+    <details class="trace" open><summary>Agent trace <span class="muted">(every thought, tool call and decision)</span></summary><div class="feed" id="feed" role="log" aria-live="polite" aria-label="Agent activity"></div></details>
   </div>`;
   const feed = $("#feed");
   const started = {}; let current = null;
@@ -195,13 +281,15 @@ function viewCase(roleId) {
   es.addEventListener("start", (e) => { const d = JSON.parse(e.data); feed.insertAdjacentHTML("beforeend", `<div><span class="a">system</span><span>Run started · ${d.mode === "llm" ? "model " + esc(d.model) : "offline mode (deterministic agents)"}</span></div>`); });
   es.addEventListener("trace", (e) => {
     const d = JSON.parse(e.data);
-    if (current !== d.agent) { if (current) mark(current, "done"); current = d.agent; started[d.agent] = d.t; $(`#n-${d.agent}`)?.classList.add("active"); }
+    if (current !== d.agent) { if (current) mark(current, "done"); current = d.agent; started[d.agent] = d.t; $(`#n-${d.agent}`)?.classList.add("active"); $("#narration").textContent = SAY[d.agent] || d.text; }
+    if (d.kind === "decision" || d.kind === "result") $("#narration").textContent = d.text;
+    const doneN = document.querySelectorAll(".flow .node.done, .flow .node.skipped").length; $("#prog").style.width = Math.min(96, (doneN + .5) / NODES.length * 100) + "%";
     if (d.kind === "decision" && d.data.route) mark(d.data.route === "mapper" ? "proof_architect" : "proof_mapper", "skipped");
     feed.insertAdjacentHTML("beforeend", `<div class="k-${esc(d.kind)}"><span class="a">${esc(d.agent)}</span><span>${esc(d.text)}</span></div>`);
     feed.scrollTop = feed.scrollHeight;
   });
   es.addEventListener("node", (e) => { const { node } = JSON.parse(e.data); mark(node, "done"); const ms = $(`#n-${node} .ms`); if (ms && started[node]) ms.textContent = `${Math.max(1, Math.round((Date.now() / 1000 - started[node]) * 1000))}ms`; });
-  es.addEventListener("result", (e) => { es.close(); renderCase(JSON.parse(e.data)); loadProfile(); });
+  es.addEventListener("result", (e) => { es.close(); $("#prog").style.width = "100%"; document.querySelector(".narrate").classList.add("done"); const c = JSON.parse(e.data); $("#narration").textContent = `Done. Your Proof Pack for ${c.company.name} is ready: fit ${c.fit.score}/100, ${c.drafts} draft(s), critic ${c.review.score}/10.`; renderCase(c); loadProfile(); window.gsap?.from("#result > *", { y: 24, opacity: 0, duration: .6, stagger: .08, ease: "power2.out" }); });
   es.addEventListener("paywall", (e) => { es.close(); const d = JSON.parse(e.data); $("#case-title").textContent = "You've used your free cases this month."; $("#result").innerHTML = `<div class="card sect"><p class="lede">${d.used} of ${d.limit} free Proof Packs used. Go Pro for unlimited cases, follow-ups and interview prep.</p><a class="btn accent" href="#/pricing">See plans</a></div>`; });
   es.addEventListener("error", (e) => { if (e.data) { es.close(); $("#result").innerHTML = `<div class="notice">Run failed: ${esc(JSON.parse(e.data).message)}</div>`; } else if (es.readyState === 2) {} });
 }
@@ -319,6 +407,7 @@ function viewPricing() {
 // ------------------------------------------------------------------ router
 async function route() {
   const h = location.hash.replace(/^#/, "") || "/";
+  if (h !== "/") { document.body.classList.remove("landing", "past-hero"); globe?.dispose(); globe = null; window.ScrollTrigger?.getAll().forEach((t) => t.kill()); }
   document.querySelectorAll(".nav a").forEach((a) => a.toggleAttribute("aria-current", a.getAttribute("href") === "#" + h.split("?")[0]));
   if (a11yFocus) main.focus({ preventScroll: true });
   window.scrollTo(0, 0);
