@@ -64,7 +64,7 @@
 </ol>
 
 <h2>3. System architecture</h2>
-<pre>
+<pre style="white-space:pre">
  Browser (Three.js + GSAP UI)
    │  REST: /api/profile  /api/roles  /api/pipeline  /api/billing
    │  SSE : /api/case  →  events: start · trace · node · result · paywall
@@ -82,15 +82,23 @@
 
 <h2>4. Agent architecture and workflow</h2>
 <pre>
- START → Profile → Company Intel → Match &amp; Gap ─┬─ fit ≥ 75 and has repos → Proof Mapper ─┐
-                                                └─ otherwise ─────────────→ Proof Architect ┤
-                                                                                           ▼
-                                   ┌──────── revise (fails rules / judge &lt; 7, drafts &lt; 3) ── Outreach Writer
-                                   ▼                                                        ▲
-                                Critic ─────────────────────────────────────────────────────┘
-                                   │ pass or draft limit
-                                   ▼
-                          Proof Page Builder → END (Proof Pack)
+ START
+   │
+   ▼
+ Profile Agent ──► Company Intel Agent ──► Match &amp; Gap Agent
+                                                │
+                     fit ≥ 75 and has repos ────┼──── otherwise
+                              ▼                 │          ▼
+                        Proof Mapper            │    Proof Architect
+                              └────────────┬────┘──────────┘
+                                           ▼
+                                  Outreach Writer  ◄──────────┐
+                                           │                  │ revise: rules fail or
+                                           ▼                  │ judge &lt; 7, drafts &lt; 3
+                                        Critic ───────────────┘
+                                           │ pass, or draft limit
+                                           ▼
+                                 Proof Page Builder ──► END (Proof Pack)
 </pre>
 <table>
   <tr><th>Agent</th><th>Responsibility</th><th>Tools</th></tr>
