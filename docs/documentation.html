@@ -1,0 +1,171 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Offcampus: Project Documentation</title>
+<style>
+  @page { size: A4; margin: 18mm 16mm; }
+  body { font: 10.5pt/1.55 "Inter", "Helvetica Neue", Arial, sans-serif; color: #0d0f1c; }
+  h1, h2, h3 { font-family: Georgia, "Times New Roman", serif; font-weight: 400; letter-spacing: -.01em; }
+  h1 { font-size: 34pt; margin: 0 0 4px; line-height: 1.05; }
+  h2 { font-size: 18pt; margin: 26px 0 8px; border-bottom: 1px solid #0d0f1c; padding-bottom: 4px; break-after: avoid; }
+  h3 { font-size: 13pt; margin: 16px 0 6px; break-after: avoid; }
+  .eyebrow { font: 600 8pt monospace; letter-spacing: .14em; text-transform: uppercase; color: #3340ff; }
+  .cover { height: 245mm; display: flex; flex-direction: column; justify-content: space-between; break-after: page; }
+  .cover .hero { background: #080a16; color: #eeeef2; padding: 28px; border-radius: 10px; }
+  .cover .hero h1 { color: #eeeef2; }
+  .cover .hero em { color: #cfff45; font-style: italic; }
+  .cover img { width: 100%; border-radius: 8px; margin-top: 16px; }
+  table { width: 100%; border-collapse: collapse; margin: 8px 0 12px; font-size: 9.5pt; break-inside: avoid; }
+  th, td { text-align: left; vertical-align: top; padding: 6px 8px; border-bottom: 1px solid #dfddd3; }
+  th { font: 600 8pt monospace; text-transform: uppercase; letter-spacing: .06em; color: #5c5f72; }
+  code, pre { font-family: "JetBrains Mono", Menlo, monospace; font-size: 8.8pt; }
+  pre { background: #0d0f1c; color: #e6e7ee; padding: 12px 14px; border-radius: 8px; white-space: pre-wrap; break-inside: avoid; }
+  .fig { margin: 10px 0 14px; break-inside: avoid; }
+  .fig img { width: 100%; border: 1px solid #dfddd3; border-radius: 6px; }
+  .fig p { font-size: 8.5pt; color: #5c5f72; margin: 4px 0 0; }
+  .two { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+  .callout { background: #e6e8ff; padding: 10px 12px; border-radius: 8px; break-inside: avoid; }
+  ul, ol { padding-left: 18px; } li { margin: 2px 0; }
+  .muted { color: #5c5f72; }
+</style>
+</head>
+<body>
+
+<section class="cover">
+  <div class="hero">
+    <p class="eyebrow" style="color:#cfff45">Agentic AI project · Documentation</p>
+    <h1>Offcampus</h1>
+    <p style="font-size:15pt;margin:6px 0 0">A multi-agent system for <em>proof-based</em> student hiring: the placement cell you don't need a campus for.</p>
+    <img src="screenshots/01-landing.png" alt="Offcampus landing page">
+  </div>
+  <table>
+    <tr><th>Project title</th><td>Offcampus: a multi-agent system for proof-based student hiring</td></tr>
+    <tr><th>Name</th><td>Tahir Ahmed</td></tr>
+    <tr><th>Roll number</th><td>________________</td></tr>
+    <tr><th>Project type</th><td>Individual project: research, architecture, agents, backend, frontend, design, deployment and documentation</td></tr>
+    <tr><th>Live application</th><td>https://offcampus-o8z3.onrender.com</td></tr>
+    <tr><th>Source code</th><td>https://github.com/TahirAhmed17/Offcampus-AI</td></tr>
+    <tr><th>Demo video</th><td>________________</td></tr>
+  </table>
+</section>
+
+<h2>1. Problem statement</h2>
+<p>Getting a first internship is still decided by pedigree and networks. Campus placement cells and platforms like Handshake serve only partner colleges. Job boards place a student among thousands of keyword-filtered applicants. Auto-apply bots (about $40 a month) make that pile bigger, so recruiters filter harder. Cold-email tools reach founders, but the message carries no evidence of ability and is often limited to one country.</p>
+<p>Startups, YC companies especially, hire on <b>signal</b>: something the candidate built that is relevant to them. Students lack three things: <b>visibility</b> (who is hiring right now), <b>direction</b> (what to build to prove fit for <i>this</i> company) and <b>access</b> (how to reach the decision-maker credibly).</p>
+<div class="callout"><b>Objective.</b> Build an agentic AI application that, for any student anywhere, finds live startup roles, measures fit explainably, designs a company-specific proof-of-work project, writes grounded outreach, critiques itself, and publishes a shareable Proof Page. It should be deployable and ready to monetize as a subscription.</div>
+
+<h2>2. Solution overview</h2>
+<ol>
+  <li><b>Profile with evidence.</b> Resume (PDF or TXT) and public GitHub repos become a skill → evidence map.</li>
+  <li><b>Live roles.</b> 4,400+ entries: 2,200+ internships and new-grad roles (SimplifyJobs open data) and 1,450+ YC startups hiring (YC directory). Filtered by region, type and YC, and ranked by deterministic fit.</li>
+  <li><b>Make my case.</b> Eight LangGraph agents run live, streamed to the browser, and produce a <b>Proof Pack</b>: fit and gaps, a proof project, a founder email under 100 words with DM and follow-ups, a public Proof Page and interview questions.</li>
+  <li><b>Pipeline and plans.</b> A board from Building proof to Offer. Free, Pro and Sprint plans with server-side usage limits and Stripe-ready checkout.</li>
+</ol>
+
+<h2>3. System architecture</h2>
+<pre>
+ Browser (Three.js + GSAP UI)
+   │  REST: /api/profile  /api/roles  /api/pipeline  /api/billing
+   │  SSE : /api/case  →  events: start · trace · node · result · paywall
+   ▼
+ FastAPI (server.py) ── serves static web app + public Proof Pages (/p/&lt;id&gt;)
+   │
+   ├── LangGraph StateGraph (offcampus/graph.py) ── 8 agents, shared CaseState
+   │      ├── LLM client (offcampus/llm.py): Groq gpt-oss-120b → gpt-oss-20b → qwen
+   │      │                                    (Gemini / xAI Grok also supported)
+   │      └── Tools: Ashby · Greenhouse · Lever APIs, GitHub API, pypdf, compute_fit
+   ├── Live data (offcampus/sources.py): SimplifyJobs listings + YC hiring directory
+   └── Store (offcampus/store.py): profiles, cases, plans, monthly usage
+</pre>
+<p>One Docker container on Render serves the API, the agent stream and the frontend. Trace events are published from inside each agent through LangGraph's stream writer (<code>stream_mode=["updates","custom"]</code>), so the browser sees each thought, tool call and decision the moment it happens.</p>
+
+<h2>4. Agent architecture and workflow</h2>
+<pre>
+ START → Profile → Company Intel → Match &amp; Gap ─┬─ fit ≥ 75 and has repos → Proof Mapper ─┐
+                                                └─ otherwise ─────────────→ Proof Architect ┤
+                                                                                           ▼
+                                   ┌──────── revise (fails rules / judge &lt; 7, drafts &lt; 3) ── Outreach Writer
+                                   ▼                                                        ▲
+                                Critic ─────────────────────────────────────────────────────┘
+                                   │ pass or draft limit
+                                   ▼
+                          Proof Page Builder → END (Proof Pack)
+</pre>
+<table>
+  <tr><th>Agent</th><th>Responsibility</th><th>Tools</th></tr>
+  <tr><td><b>Profile</b></td><td>Builds the skill → evidence map; every skill points to a repo or the resume</td><td>pypdf, GitHub REST API, skill ontology</td></tr>
+  <tr><td><b>Company Intel</b></td><td>Finds the public job board, selects the posting matching the role title, extracts product, customers, stack, role focus and hooks. Cached per company and role</td><td>Ashby, Greenhouse, Lever APIs, YC profile, LLM</td></tr>
+  <tr><td><b>Match &amp; Gap</b></td><td>Deterministic fit score, matched and missing skills; route decision</td><td>compute_fit (alias normalization, RapidFuzz)</td></tr>
+  <tr><td><b>Proof Architect</b></td><td>Designs a 1–3 day project around the company's product: pitch, stack, milestones, ship checklist, README outline and interview questions</td><td>LLM structured output</td></tr>
+  <tr><td><b>Proof Mapper</b></td><td>Selects and reframes the student's strongest existing repo</td><td>GitHub evidence, skill overlap</td></tr>
+  <tr><td><b>Outreach Writer</b></td><td>Founder email under 100 words, DM, follow-ups on day 4 and 7; only evidence-backed skills; "I'm building" for planned work</td><td>LLM, Critic feedback</td></tr>
+  <tr><td><b>Critic</b></td><td>Hard rules (length, clichés, company named, link present, no placeholders, no skills outside the evidence) then an LLM-as-judge rubric; approves or returns specific issues</td><td>Rules engine, LLM judge</td></tr>
+  <tr><td><b>Proof Page Builder</b></td><td>Publishes the public Proof Page and interview prep</td><td>Templates, store</td></tr>
+</table>
+
+<h3>Decision-making</h3>
+<ul>
+  <li><b>Routing is deterministic and explainable.</b> The fit score comes from skill matching, never from the LLM. The route rule (fit ≥ 75 with public repos → Mapper, otherwise Architect) is printed in the trace.</li>
+  <li><b>Self-correction.</b> Hard rule checks run first. Only drafts that pass them are judged by the LLM (pass ≥ 7/10). Failures return concrete issues to the Writer, up to 3 drafts.</li>
+  <li><b>Grounding.</b> The Writer receives an explicit list of skills the student does <i>not</i> have, and the Critic rejects any that appear.</li>
+  <li><b>Resilience.</b> Every agent has a deterministic fallback. The LLM client rotates across models (each free-tier model has its own quota), and a circuit breaker switches to offline mode for 2 minutes after failures, so a run always completes.</li>
+</ul>
+
+<h2>5. Frameworks, models and tools</h2>
+<table>
+  <tr><th>Layer</th><th>Technology</th></tr>
+  <tr><td>Agent orchestration</td><td>LangGraph 1.x (StateGraph, conditional edges, revision loop, stream writer)</td></tr>
+  <tr><td>Models</td><td>Groq free tier: <code>openai/gpt-oss-120b</code> (primary, low reasoning effort), <code>openai/gpt-oss-20b</code> and <code>qwen/qwen3.8-27b</code> (fallbacks). Optional: Google Gemini (<code>gemini-flash-latest</code>) and xAI Grok via any OpenAI-compatible endpoint</td></tr>
+  <tr><td>Backend</td><td>Python, FastAPI, Server-Sent Events, Uvicorn, GZip</td></tr>
+  <tr><td>Tools and data</td><td>SimplifyJobs open listings, yc-oss YC directory, Ashby, Greenhouse and Lever job-board APIs, GitHub REST API, pypdf, RapidFuzz</td></tr>
+  <tr><td>Frontend</td><td>HTML, CSS and ES modules; Three.js dotted Earth (11k land dots from Natural Earth data, atmosphere shader); GSAP ScrollTrigger; View Transitions; accessible and responsive</td></tr>
+  <tr><td>Deployment</td><td>Docker on Render (Blueprint <code>render.yaml</code>); environment-variable configuration</td></tr>
+  <tr><td>Payments</td><td>Stripe Checkout when keys are set (Dodo Payments-ready); demo-mode upgrades otherwise</td></tr>
+</table>
+
+<h2>6. Generated outputs and screens</h2>
+<div class="two">
+  <div class="fig"><img src="screenshots/00-profile.png" alt=""><p>Onboarding: resume upload, GitHub, or "Try a sample profile".</p></div>
+  <div class="fig"><img src="screenshots/02-roles.png" alt=""><p>Live roles ranked by explainable fit, with YC batch tags and filters.</p></div>
+</div>
+<div class="fig"><img src="screenshots/03-case.png" alt=""><p>Live workflow: nodes light up with timings; the branch not taken is struck through; plain-English narration; full agent trace.</p></div>
+<div class="fig"><img src="screenshots/03-case-full.png" alt="" style="max-height:200mm;object-fit:cover;object-position:top"><p>Proof Pack: fit and gaps, company-specific proof project, critic-approved outreach (email, DM, follow-ups), Proof Page link, interview coach.</p></div>
+<div class="two">
+  <div class="fig"><img src="screenshots/04-proof.png" alt="" style="max-height:120mm;object-fit:cover;object-position:top"><p>Public Proof Page that a founder opens from the email.</p></div>
+  <div class="fig"><img src="screenshots/06-pipeline.png" alt=""><p>Pipeline board; the follow-up agent nudges on day 4 and day 7.</p><img src="screenshots/07-pricing.png" alt="" style="margin-top:8px"><p>Plans: Free, Pro and Sprint, enforced server-side.</p></div>
+</div>
+<div class="two">
+  <div class="fig"><img src="screenshots/10-story.png" alt=""><p>Scroll story explaining each agent.</p></div>
+  <div class="fig" style="display:grid;grid-template-columns:1fr 1fr;gap:8px"><img src="screenshots/08-mobile.png" alt=""><img src="screenshots/09-mobile-roles.png" alt=""><p style="grid-column:1/-1">Responsive phone layout.</p></div>
+</div>
+
+<h2>7. Testing and verification</h2>
+<ul>
+  <li><code>scripts/smoke_test.py</code>: API end to end (profile → ranked roles → streamed agent run → Proof Page), run locally and against production.</li>
+  <li>Browser end-to-end test (Playwright) on the live deployment: PDF resume upload, GitHub parsing, filters and pagination, three cases, re-opening a saved case without using a credit, Proof Page, free-plan paywall, upgrade, pipeline moves and mobile layout.</li>
+  <li>Issues found in production and fixed: role ranking took 12 s on the free CPU (precomputed, now about 0.3 s); stale filter responses; full job-board downloads; Groq free-tier daily quotas (model rotation, about 4 calls per case); a refresh re-running a case.</li>
+</ul>
+
+<h2>8. Running and configuration</h2>
+<pre>git clone https://github.com/TahirAhmed17/Offcampus-AI.git &amp;&amp; cd Offcampus-AI
+python -m venv .venv &amp;&amp; source .venv/bin/activate
+pip install -r requirements.txt
+cp .env.example .env          # set GROQ_API_KEY (free: console.groq.com)
+set -a; source .env; set +a; uvicorn server:app --port 8000   → http://localhost:8000</pre>
+<table>
+  <tr><th>Variable</th><th>Purpose</th></tr>
+  <tr><td><code>GROQ_API_KEY</code></td><td>LLM provider (recommended). Without any key the app runs in offline mode with deterministic agents</td></tr>
+  <tr><td><code>GEMINI_API_KEY</code>, <code>XAI_API_KEY</code></td><td>Optional alternative providers</td></tr>
+  <tr><td><code>REFRESH_ON_START</code></td><td><code>1</code> pulls fresh live roles at boot; otherwise uses the bundled snapshot</td></tr>
+  <tr><td><code>GITHUB_TOKEN</code>, <code>STRIPE_*</code></td><td>Optional: GitHub rate limit, real checkout</td></tr>
+</table>
+<p class="muted">No API keys or credentials are stored in the repository or ZIP; all secrets are provided through environment variables.</p>
+
+<h2>9. Business model, limitations and future work</h2>
+<p><b>Monetization.</b> Free (3 Proof Packs a month), Pro ($12 a month or $79 a year; ₹399 a month in India) and Sprint ($29 for 60 days). This undercuts auto-apply subscriptions (about $40 a month) and weekly-priced cold-email tools. Plan entitlements live in the database behind a payment-provider interface (Stripe or Dodo Payments).</p>
+<p><b>Limitations.</b> Render's free tier sleeps and its file store resets on redeploy. Fit uses a curated ontology rather than embeddings. Founder contact details are deliberately not scraped. Free LLM quotas cap daily volume.</p>
+<p><b>Roadmap.</b> Custom domain and live payments with webhooks; Supabase auth and Postgres; Gmail OAuth sending with scheduled follow-ups; a recruiter side where startups browse Proof Pages and post challenges; community cohorts and Demo Day.</p>
+
+</body>
+</html>
