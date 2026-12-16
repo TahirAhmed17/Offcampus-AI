@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{{NAME}} × {{COMPANY}} · Proof of work</title>
+  <meta name="description" content="{{NAME}}'s case for the {{ROLE}} role at {{COMPANY}}.">
+  <meta property="og:title" content="{{NAME}} × {{COMPANY}}: proof of work">
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/styles.css">
+  <style>
+    .dossier { max-width: 820px; margin: 0 auto; padding: 56px 24px 80px; }
+    .head { border-bottom: 1px solid var(--ink); padding-bottom: 28px; }
+    .meta-row { display: grid; grid-template-columns: repeat(3, 1fr); border-bottom: 1px solid var(--line); }
+    .meta-row > div { padding: 16px 0; }
+    .meta-row b { display: block; font-family: var(--serif); font-weight: 400; font-size: 30px; letter-spacing: -.02em; }
+    section { padding: 28px 0; border-bottom: 1px solid var(--line); }
+    .ev { list-style: none; padding: 0; margin: 0; display: grid; gap: 8px; }
+    .ev li { display: grid; grid-template-columns: 180px 1fr; gap: 14px; font-size: 14px; }
+    .ev .sk { font-weight: 600; }
+    .ev .src { font: 13px var(--mono); color: var(--muted); word-break: break-all; }
+    .links { display: flex; gap: 14px; flex-wrap: wrap; font: 14px var(--mono); }
+    @media (max-width: 560px) { .meta-row { grid-template-columns: 1fr; } .ev li { grid-template-columns: 1fr; gap: 2px; } }
+  </style>
+</head>
+<body>
+  <main class="dossier">
+    <div class="head">
+      <p class="eyebrow">Proof of work · Case {{ID}} · {{DATE}}</p>
+      <h1 class="display" style="font-size:clamp(40px,7vw,76px);margin-top:16px">{{NAME}} <em>for</em> {{COMPANY}}</h1>
+      <p class="lede" style="margin-top:14px">{{HEADLINE}} · applying for <b>{{ROLE}}</b></p>
+      <div class="links" style="margin-top:14px">{{LINKS}}</div>
+    </div>
+    <div class="meta-row">
+      <div><span class="eyebrow">Fit score</span><b>{{FIT}}/100</b></div>
+      <div style="grid-column: span 2"><span class="eyebrow">Matched on</span><b style="font-size:20px;font-family:var(--sans);font-weight:500;margin-top:6px">{{MATCHED}}</b></div>
+    </div>
+    <section>
+      <p class="eyebrow">Why {{COMPANY}}</p>
+      <p class="lede" style="margin-top:10px">{{PRODUCT}}</p>
+    </section>
+    <section>
+      <p class="eyebrow">The proof</p>
+      <h2 class="h2" style="margin:10px 0 8px">{{PROOF_TITLE}}</h2>
+      <p class="lede" style="font-size:17px">{{PROOF_PITCH}}</p>
+      <p class="mono muted" style="margin:12px 0">{{STACK}}</p>
+      <ol class="ms-list">{{MILESTONES}}</ol>
+      <p style="margin-top:14px"><a class="mono" href="{{PROOF_URL}}">{{PROOF_URL}}</a></p>
+    </section>
+    <section>
+      <p class="eyebrow">Verified skills &amp; evidence</p>
+      <ul class="ev" style="margin-top:14px">{{EVIDENCE}}</ul>
+    </section>
+    <p class="muted" style="font-size:13px;margin-top:28px">Built with <a href="/">Offcampus</a>: skill-based hiring for students. Every skill above links to public evidence.</p>
+  </main>
+</body>
+</html>

@@ -1,0 +1,6 @@
+.venv
+.env
+__pycache__
+offcampus/data/store
+*.zip
+.git
