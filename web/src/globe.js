@@ -3,7 +3,9 @@
 import {
   Scene, PerspectiveCamera, WebGLRenderer, BufferGeometry, Float32BufferAttribute, Points, PointsMaterial,
   CanvasTexture, Group, Vector3, QuadraticBezierCurve3, Line, LineBasicMaterial, AdditiveBlending, Color, MathUtils,
+  Mesh, SphereGeometry, MeshBasicMaterial, ShaderMaterial, BackSide,
 } from "three";
+import LAND from "./land.js"; // [lat, lon, ...] dots on land, generated from Natural Earth (world-atlas)
 
 const STUDENTS = [[12.97, 77.59], [28.61, 77.2], [19.07, 72.87], [17.38, 78.48], [40.71, -74.0], [42.36, -71.06], [37.42, -122.08], [43.65, -79.38], [51.5, -0.12], [6.52, 3.37], [-23.55, -46.63], [52.52, 13.4], [1.35, 103.82], [-33.86, 151.2], [30.04, 31.23], [35.68, 139.69], [48.85, 2.35], [24.86, 67.0]];
 const COMPANIES = [[37.77, -122.42], [37.77, -122.42], [40.74, -73.99], [47.6, -122.33], [30.27, -97.74], [51.52, -0.08], [12.93, 77.62], [52.37, 4.9], [43.65, -79.38], [34.05, -118.24], [42.36, -71.06], [48.14, 11.58]];
@@ -27,20 +29,31 @@ export function initGlobe(canvas, { mobile = false, reduced = false } = {}) {
   const renderer = new WebGLRenderer({ canvas, antialias: true, alpha: true, powerPreference: "low-power" });
   renderer.setPixelRatio(Math.min(window.devicePixelRatio, mobile ? 1.5 : 2));
   const tex = dotTexture();
-  const world = new Group(); scene.add(world);
-  world.rotation.set(0.35, -1.2, 0);
+  const holder = new Group(); scene.add(holder);
+  const baseY = mobile ? -2.1 : 0; // keep the headline readable: right on desktop, low on phones
+  if (!mobile) holder.position.x = 1.35;
+  const world = new Group(); holder.add(world);
+  world.rotation.set(0.35, 0.6, 0);
 
-  // fibonacci sphere of "people" dots
-  const N = mobile ? 1400 : 2600, pos = [], col = [];
-  const paper = new Color("#eeeef2"), dim = new Color("#4a4f7a");
-  for (let i = 0; i < N; i++) {
-    const y = 1 - (i / (N - 1)) * 2, rad = Math.sqrt(1 - y * y), th = Math.PI * (3 - Math.sqrt(5)) * i;
-    pos.push(Math.cos(th) * rad * R, y * R, Math.sin(th) * rad * R);
-    const c = Math.random() < .25 ? paper : dim; col.push(c.r, c.g, c.b);
+  // ocean + atmosphere
+  world.add(new Mesh(new SphereGeometry(R * .995, 64, 64), new MeshBasicMaterial({ color: "#0b1030", transparent: true, opacity: .92 })));
+  holder.add(new Mesh(new SphereGeometry(R * 1.12, 64, 64), new ShaderMaterial({
+    side: BackSide, transparent: true, blending: AdditiveBlending, depthWrite: false,
+    vertexShader: "varying vec3 vN; void main(){ vN = normalize(normalMatrix * normal); gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }",
+    fragmentShader: "varying vec3 vN; void main(){ float i = pow(max(0.0, 0.62 - dot(vN, vec3(0.0,0.0,1.0))), 4.0) * 1.4; gl_FragColor = vec4(0.36,0.42,1.0,1.0) * i; }",
+  })));
+
+  // dotted continents (Earth), from real land data
+  const pos = [], col = [];
+  const land = new Color("#c9cdf0"), bright = new Color("#eeeef2");
+  const step = mobile ? 2 : 1;
+  for (let i = 0; i < LAND.length; i += 2 * step) {
+    const v = ll(LAND[i], LAND[i + 1], R); pos.push(v.x, v.y, v.z);
+    const c = Math.random() < .2 ? bright : land; col.push(c.r, c.g, c.b);
   }
   const g = new BufferGeometry();
   g.setAttribute("position", new Float32BufferAttribute(pos, 3)); g.setAttribute("color", new Float32BufferAttribute(col, 3));
-  world.add(new Points(g, new PointsMaterial({ size: mobile ? .035 : .03, map: tex, vertexColors: true, transparent: true, opacity: .85, depthWrite: false })));
+  world.add(new Points(g, new PointsMaterial({ size: mobile ? .04 : .028, map: tex, vertexColors: true, transparent: true, opacity: .9, depthWrite: false })));
 
   const hub = (list, color, size) => {
     const gg = new BufferGeometry();
@@ -83,7 +96,7 @@ export function initGlobe(canvas, { mobile = false, reduced = false } = {}) {
     mouse.x += (target.x - mouse.x) * .05; mouse.y += (target.y - mouse.y) * .05;
     world.rotation.y += dt * .06;
     world.rotation.x = .35 + mouse.y + state.scroll * .4;
-    world.position.y = -state.scroll * .6;
+    holder.position.y = baseY - state.scroll * .6;
     camera.position.x = mouse.x * 1.2;
     camera.lookAt(0, 0, 0);
     const pp = pulseGeo.attributes.position;
