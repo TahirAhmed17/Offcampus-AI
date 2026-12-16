@@ -23,6 +23,8 @@ def all_roles() -> list[dict]:
     roles = []
     for r in DATA["roles"]:
         r = dict(r); r["yc"] = yc.get(sources.norm(r["company"])); roles.append(r)
+    for co in yc.values():
+        if co.get("logo") and "missing" in co["logo"]: co["logo"] = None
     have = {sources.norm(r["company"]) for r in roles}
     for k, co in yc.items():
         if k in have: continue
@@ -66,7 +68,7 @@ def roles(q: str = "", region: str = "", kind: str = "", yc: bool = False, spons
         if region and region not in r["regions"]: continue
         if kind and r["kind"] != kind: continue
         if yc and not r.get("yc"): continue
-        if sponsor and r["sponsorship"] not in ("Offers Sponsorship", "Other", "Unknown"): continue
+        if sponsor and r["sponsorship"] != "Offers Sponsorship": continue
         out.append(r)
     if prof:
         scored, memo = [], {}
@@ -147,7 +149,15 @@ def run_case(profile_id: str, role_id: str, request: Request):
     ok, used, limit = store.usage_ok(p)
     base = str(request.base_url).rstrip("/")
 
+    prev = next((c for c in reversed(p.get("cases", [])) if c.get("role_id") == role_id), None)
+    cached = store.get("cases", prev["id"]) if prev else None
+
     def gen():
+        if cached:
+            yield f"event: start\ndata: {json.dumps({'mode': cached.get('mode'), 'model': None, 'cached': True})}\n\n"
+            yield f"event: trace\ndata: {json.dumps({'agent': 'page_builder', 'kind': 'result', 'text': 'Loaded your saved Proof Pack for this role (no credit used).', 'data': {}, 't': time.time()})}\n\n"
+            yield f"event: result\ndata: {json.dumps(cached)}\n\n"
+            return
         if not ok:
             yield f"event: paywall\ndata: {json.dumps({'used': used, 'limit': limit})}\n\n"; return
         yield f"event: start\ndata: {json.dumps({'mode': 'llm' if llm.enabled() else 'offline', 'model': llm.MODEL if llm.enabled() else None})}\n\n"
@@ -167,7 +177,7 @@ def run_case(profile_id: str, role_id: str, request: Request):
                     case["company"].pop("jd", None)
                     store.put("cases", pid, case)
                     fresh = store.get("profiles", p["id"])
-                    fresh["cases"].append({"id": pid, "month": time.strftime("%Y-%m")})
+                    fresh["cases"].append({"id": pid, "month": time.strftime("%Y-%m"), "role_id": role_id})
                     fresh["pipeline"].append({"id": pid, "company": role["company"], "title": role["title"], "status": "building",
                                               "fit": payload["fit"]["score"], "url": role.get("url"), "created": time.time()})
                     store.put("profiles", p["id"], fresh)

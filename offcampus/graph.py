@@ -63,8 +63,16 @@ def profile_agent(s: CaseState) -> CaseState:
     return {"profile": p}
 
 
+_INTEL_CACHE: dict[str, dict] = {}
+
+
 def company_intel_agent(s: CaseState) -> CaseState:
     role = s["role"]
+    ck = f"{role['company']}|{role['title']}"
+    if ck in _INTEL_CACHE:
+        emit("company_intel", "tool", f"cache hit: research on {role['company']} from an earlier run")
+        emit("company_intel", "result", _INTEL_CACHE[ck]["product"])
+        return {"company": dict(_INTEL_CACHE[ck])}
     emit("company_intel", "thought", f"Researching {role['company']}: what they build and what this role really needs.")
     yc = role.get("yc") or {}
     jd = None
@@ -91,6 +99,7 @@ def company_intel_agent(s: CaseState) -> CaseState:
                      "customers": "their users and business customers", "likely_stack": skills.extract(base["jd"] + " " + base["description"])[:5],
                      "role_focus": f"Ship features as a {role['title']}", "hooks": [base["one_liner"] or role["title"], f"{role.get('category','')} roadmap", "speed of shipping at an early-stage team"]})
     emit("company_intel", "result", f"{base['product']}")
+    if "hooks" in base and llm.enabled(): _INTEL_CACHE[ck] = dict(base)
     return {"company": base}
 
 
@@ -117,7 +126,7 @@ def proof_architect_agent(s: CaseState) -> CaseState:
             proof = llm.chat_json(
                 "You design small, impressive proof-of-work projects that a student can build in 1-3 days to win an internship at a specific startup. Scope tightly; make it about the company's actual product.",
                 f"Company: {co['name']} — {co.get('product')}\nRole: {role['title']}\nRole focus: {co.get('role_focus')}\nStudent skills: {p['skills']}\nMissing skills: {f['missing']}\n\n"
-                'Return {"title": str, "pitch": str (1 sentence, why the founder will care), "days": int, "stack": [str], "milestones": [str x4], "demo_checklist": [str x3], "readme_outline": [str x5], "stretch": str}',
+                'Return {"title": str, "pitch": str (1 sentence, why the founder will care), "days": int, "stack": [str], "milestones": [str x4], "demo_checklist": [str x3], "readme_outline": [str x5], "stretch": str, "interview_questions": [6 specific questions an interviewer at this company would ask about this project and role]}',
                 temperature=0.6)
         except Exception as e:
             emit("proof_architect", "observation", f"LLM unavailable ({type(e).__name__}); using template.")
@@ -163,7 +172,7 @@ def outreach_agent(s: CaseState) -> CaseState:
         try:
             out = llm.chat_json(
                 "You write short cold outreach from a student to a startup founder. Rules: email body UNDER 100 words, specific to the company, lead with the proof, one clear ask (a 15-minute chat or to be considered for the role), no clichés like 'passionate' or 'hardworking', NEVER mention any skill, tool or experience that is not in the evidence-backed skills list, and do not invent achievements or metrics. Greet with 'Hi <Company> team' (no bracket placeholders). Include the proof page link placeholder exactly as given. Sign with the student's first name.",
-                f"Student: {p.get('name')} — {p.get('headline','student')}\nEvidence-backed skills: {list(p['evidence'].keys())}\nCompany: {co['name']} — {co.get('product')}\nHooks: {co.get('hooks')}\nRole: {role['title']}\nProof: {proof['title']} — {proof['pitch']}\nProof status: {'an EXISTING project the student already built' if proof.get('type') == 'existing_project' else "a project the student is BUILDING NOW for this company: say 'I'm building' / 'I've started', never 'I built', and never state results or metrics"}\nProof page link placeholder: {link}\nReviewer feedback to fix: {fb}\n\n"
+                f"Student: {p.get('name')} — {p.get('headline','student')}\nEvidence-backed skills (the ONLY skills you may mention): {list(p['evidence'].keys())}\nSkills the student does NOT have (never mention or imply): {f['missing']}\nCompany: {co['name']} — {co.get('product')}\nHooks: {co.get('hooks')}\nRole: {role['title']}\nProof: {proof['title']} — {proof['pitch']}\nProof status: {'an EXISTING project the student already built' if proof.get('type') == 'existing_project' else "a project the student is BUILDING NOW for this company: say 'I'm building' / 'I've started', never 'I built', and never state results or metrics"}\nProof page link placeholder: {link}\nReviewer feedback to fix: {fb}\n\n"
                 'Return {"subject": str (<8 words), "email": str, "dm": str (<300 chars, for LinkedIn/X), "followup_1": str (day 4, <60 words), "followup_2": str (day 7, <50 words)}',
                 temperature=0.7)
         except Exception as e:
@@ -172,9 +181,9 @@ def outreach_agent(s: CaseState) -> CaseState:
         fn = first_name(p)
         what = co.get("product", "").rstrip(".")
         out = {"subject": f"Built something for {co['name']}",
-               "email": f"Hi {co['name']} team,\n\nI saw you're hiring a {role['title']}." + (f" {co.get('one_liner')} is exactly the kind of problem I want to work on." if co.get('one_liner') else "") + f"\n\nTo show rather than tell, I'm building {proof['title']} with {', '.join(proof.get('stack', [])[:3])}, a working slice of what your team ships.\n\nCase and demo: {link}\n\nWould you be open to a 15-minute chat about the role?\n\n{fn}",
+               "email": f"Hi {co['name']} team,\n\nI saw you're hiring a {role['title']}." + (f" {co.get('one_liner')} is exactly the kind of problem I want to work on." if co.get('one_liner') else "") + f"\n\nTo show rather than tell, I'm building {proof['title']}" + (f" with {', '.join(f['matched'][:3])}" if f['matched'] else "") + ", a working slice of what your team ships.\n\nCase and demo: {link}\n\nWould you be open to a 15-minute chat about the role?\n\n{fn}",
                "dm": f"Hi! I built {proof['title']} to show how I'd contribute as {role['title']} at {co['name']}. 1-page case + demo: {link}. Open to a quick chat?",
-               "followup_1": f"Hi again. Sharing a quick update: I added {', '.join(proof.get('stack', [])[:2])} improvements to {proof['title']}. Still keen on the {role['title']} role. {link}\n\n{fn}",
+               "followup_1": f"Hi again. Sharing a quick update: {proof['title']} has moved forward and the case page is updated. Still keen on the {role['title']} role. {link}\n\n{fn}",
                "followup_2": f"Last nudge from me. If timing's off, could you point me to the right person for {role['title']} hiring? Thanks!\n\n{fn}"}
     emit("outreach", "result", f"Draft {n}: “{out['subject']}” ({len(out['email'].split())} words)")
     return {"outreach": out, "drafts": n}
@@ -197,7 +206,7 @@ def critic_agent(s: CaseState) -> CaseState:
     unsupported = [k for k in skills.extract(o["email"]) if k not in p["skills"] and k not in generic and k not in co["name"].lower()]
     if unsupported: issues.append(f"claims skills not in the student's evidence: {', '.join(unsupported)}; remove them")
     score = max(1, 10 - 2 * len(issues))
-    if llm.enabled() and not issues:
+    if llm.enabled() and not issues and s.get("drafts", 0) <= 1:
         try:
             j = llm.chat_json("You are a YC founder grading a student's cold email. Be strict.",
                               f"Email:\n{o['email']}\n\nNote: {{PROOF_PAGE_URL}} is a placeholder replaced with the real link before sending; do not penalise it. Judge: is it specific to the company, short, credible and with one clear ask?\nReturn {{\"score\": int 1-10, \"issues\": [str]}} — issues only if score < 7.", temperature=0)
@@ -219,7 +228,9 @@ def page_builder_agent(s: CaseState) -> CaseState:
           f"What would you measure to know {proof['title']} works?",
           "Tell me about a bug that took you longest to fix.",
           f"Why {co['name']}, and why now?"]
-    if llm.enabled():
+    if proof.get("interview_questions"):
+        qs = proof.pop("interview_questions")
+    elif llm.enabled():
         try:
             j = llm.chat_json("You are an interviewer at a startup.", f"Company: {co['name']} — {co.get('product')}\nRole: {role['title']}\nCandidate project: {proof['title']}\nReturn {{\"questions\": [6 specific interview questions]}}", temperature=0.5)
             qs = j.get("questions", qs)

@@ -41,27 +41,28 @@ def chat(system: str, user: str, temperature: float = 0.4, max_tokens: int = 140
     key, base, model = config()
     body = {"model": model, "temperature": temperature, "max_tokens": max_tokens,
             "messages": [{"role": "system", "content": system}, {"role": "user", "content": user}]}
-    if "groq" in base and "gpt-oss" in model:
-        body["reasoning_effort"] = os.getenv("LLM_REASONING", "low")
-        body["max_tokens"] = max_tokens + 1500
+    if "groq" in base:
+        body["max_tokens"] = max_tokens + 700  # room for brief reasoning, small enough for free-tier TPM
     if "generativelanguage" in base:
         body["reasoning_effort"] = os.getenv("LLM_REASONING", "low")  # keep Gemini thinking short so agents stay fast
         body["max_tokens"] = max_tokens + 1500
     models = [model]
-    if "groq" in base:
-        models += [m for m in ("openai/gpt-oss-20b",) if m != model]
+    if "groq" in base:  # each Groq free-tier model has its own daily quota: spread load across them
+        models += [m for m in ("openai/gpt-oss-20b", "qwen/qwen3.8-27b") if m != model]
     if "generativelanguage" in base:  # fall back across Gemini models when one is overloaded (503/429)
         models += [m for m in ("gemini-2.5-flash", "gemini-flash-lite-latest") if m != model]
     err = None
     for m in models:
         try:
-            r = httpx.post(f"{base}/chat/completions", headers={"Authorization": f"Bearer {key}"}, timeout=45, json={**body, "model": m})
+            b = {**body, "model": m}
+            if "groq" in base and "gpt-oss" in m: b["reasoning_effort"] = os.getenv("LLM_REASONING", "low")
+            r = httpx.post(f"{base}/chat/completions", headers={"Authorization": f"Bearer {key}"}, timeout=45, json=b)
             r.raise_for_status()
             content = r.json()["choices"][0]["message"].get("content")
             if content: return content
         except Exception as e:
             err = e
-    _down_until = time.time() + 300  # circuit breaker: use offline mode for 5 minutes
+    _down_until = time.time() + 120  # circuit breaker: use offline mode for 2 minutes
     raise err or RuntimeError("empty LLM response")
 
 

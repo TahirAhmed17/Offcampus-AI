@@ -205,14 +205,14 @@ async function viewRoles() {
     <label class="sr-only" for="kind">Type</label>
     <select id="kind"><option value="">All types</option>${["Internship", "New Grad", "YC startup"].map((r) => `<option ${rolesState.kind === r ? "selected" : ""}>${r}</option>`).join("")}</select>
     <label class="check"><input type="checkbox" id="yc" ${rolesState.yc ? "checked" : ""}> YC only</label>
-    <label class="check"><input type="checkbox" id="sponsor" ${rolesState.sponsor ? "checked" : ""}> Visa-friendly</label>
+
   </form>
   <p class="muted mono" id="count" aria-live="polite"></p>
   <div class="list" id="list"></div>
   <div class="more"><button class="btn ghost" id="more" hidden>Load more</button></div>`;
   const ff = $("#ff");
   let deb;
-  const refresh = () => { rolesState = { q: $("#q").value, region: $("#region").value, kind: $("#kind").value, yc: $("#yc").checked, sponsor: $("#sponsor").checked, offset: 0 }; loadRoles(true); };
+  const refresh = () => { rolesState = { q: $("#q").value, region: $("#region").value, kind: $("#kind").value, yc: $("#yc").checked, sponsor: false, offset: 0 }; loadRoles(true); };
   ff.addEventListener("input", () => { clearTimeout(deb); deb = setTimeout(refresh, 250); });
   ff.addEventListener("submit", (e) => { e.preventDefault(); refresh(); });
   $("#more").addEventListener("click", () => { rolesState.offset += 40; loadRoles(false); });
@@ -290,7 +290,7 @@ function viewCase(roleId) {
   const mark = (id, cls) => { const n = $(`#n-${id}`); if (n) { n.classList.remove("active"); n.classList.add(cls); } };
   currentES?.close();
   const es = (currentES = new EventSource(`/api/case?profile_id=${encodeURIComponent(store.pid)}&role_id=${encodeURIComponent(roleId)}`));
-  es.addEventListener("start", (e) => { const d = JSON.parse(e.data); feed.insertAdjacentHTML("beforeend", `<div><span class="a">system</span><span>Run started · ${d.mode === "llm" ? "model " + esc(d.model) : "offline mode (deterministic agents)"}</span></div>`); });
+  es.addEventListener("start", (e) => { const d = JSON.parse(e.data); if (d.cached) document.querySelectorAll(".flow .node").forEach((n) => n.classList.add("done")); feed.insertAdjacentHTML("beforeend", `<div><span class="a">system</span><span>Run started · ${d.cached ? "saved Proof Pack" : d.mode === "llm" ? "model " + esc(d.model) : "offline mode (deterministic agents)"}</span></div>`); });
   es.addEventListener("trace", (e) => {
     const d = JSON.parse(e.data);
     if (current !== d.agent) { if (current) mark(current, "done"); current = d.agent; started[d.agent] = d.t; $(`#n-${d.agent}`)?.classList.add("active"); $("#narration").textContent = SAY[d.agent] || d.text; }
