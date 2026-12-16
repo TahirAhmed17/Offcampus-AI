@@ -163,7 +163,7 @@ def outreach_agent(s: CaseState) -> CaseState:
         try:
             out = llm.chat_json(
                 "You write short cold outreach from a student to a startup founder. Rules: email body UNDER 100 words, specific to the company, lead with the proof, one clear ask (a 15-minute chat or to be considered for the role), no clichés like 'passionate' or 'hardworking', NEVER mention any skill, tool or experience that is not in the evidence-backed skills list, and do not invent achievements or metrics. Greet with 'Hi <Company> team' (no bracket placeholders). Include the proof page link placeholder exactly as given. Sign with the student's first name.",
-                f"Student: {p.get('name')} — {p.get('headline','student')}\nEvidence-backed skills: {list(p['evidence'].keys())}\nCompany: {co['name']} — {co.get('product')}\nHooks: {co.get('hooks')}\nRole: {role['title']}\nProof: {proof['title']} — {proof['pitch']}\nProof page link placeholder: {link}\nReviewer feedback to fix: {fb}\n\n"
+                f"Student: {p.get('name')} — {p.get('headline','student')}\nEvidence-backed skills: {list(p['evidence'].keys())}\nCompany: {co['name']} — {co.get('product')}\nHooks: {co.get('hooks')}\nRole: {role['title']}\nProof: {proof['title']} — {proof['pitch']}\nProof status: {'an EXISTING project the student already built' if proof.get('type') == 'existing_project' else "a project the student is BUILDING NOW for this company: say 'I'm building' / 'I've started', never 'I built', and never state results or metrics"}\nProof page link placeholder: {link}\nReviewer feedback to fix: {fb}\n\n"
                 'Return {"subject": str (<8 words), "email": str, "dm": str (<300 chars, for LinkedIn/X), "followup_1": str (day 4, <60 words), "followup_2": str (day 7, <50 words)}',
                 temperature=0.7)
         except Exception as e:
@@ -172,7 +172,7 @@ def outreach_agent(s: CaseState) -> CaseState:
         fn = first_name(p)
         what = co.get("product", "").rstrip(".")
         out = {"subject": f"Built something for {co['name']}",
-               "email": f"Hi {co['name']} team,\n\nI saw you're hiring a {role['title']}." + (f" {co.get('one_liner')} is exactly the kind of problem I want to work on." if co.get('one_liner') else "") + f"\n\nTo show rather than tell, I built {proof['title']} with {', '.join(proof.get('stack', [])[:3])}, a working slice of what your team ships.\n\nCase and demo: {link}\n\nWould you be open to a 15-minute chat about the role?\n\n{fn}",
+               "email": f"Hi {co['name']} team,\n\nI saw you're hiring a {role['title']}." + (f" {co.get('one_liner')} is exactly the kind of problem I want to work on." if co.get('one_liner') else "") + f"\n\nTo show rather than tell, I'm building {proof['title']} with {', '.join(proof.get('stack', [])[:3])}, a working slice of what your team ships.\n\nCase and demo: {link}\n\nWould you be open to a 15-minute chat about the role?\n\n{fn}",
                "dm": f"Hi! I built {proof['title']} to show how I'd contribute as {role['title']} at {co['name']}. 1-page case + demo: {link}. Open to a quick chat?",
                "followup_1": f"Hi again. Sharing a quick update: I added {', '.join(proof.get('stack', [])[:2])} improvements to {proof['title']}. Still keen on the {role['title']} role. {link}\n\n{fn}",
                "followup_2": f"Last nudge from me. If timing's off, could you point me to the right person for {role['title']} hiring? Thanks!\n\n{fn}"}
@@ -193,7 +193,8 @@ def critic_agent(s: CaseState) -> CaseState:
     if "{proof_page_url}" not in low: issues.append("include the proof page link")
     if len(o.get("dm", "")) > 320: issues.append("DM over 300 characters")
     if "[" in o["email"] and "]" in o["email"]: issues.append("remove bracket placeholders like [Founder Name]")
-    unsupported = [k for k in skills.extract(o["email"]) if k not in p["skills"] and k not in co["name"].lower()]
+    generic = {"product", "design", "finance", "frontend", "apis", "testing", "security", "data analysis", "git"}
+    unsupported = [k for k in skills.extract(o["email"]) if k not in p["skills"] and k not in generic and k not in co["name"].lower()]
     if unsupported: issues.append(f"claims skills not in the student's evidence: {', '.join(unsupported)}; remove them")
     score = max(1, 10 - 2 * len(issues))
     if llm.enabled() and not issues:

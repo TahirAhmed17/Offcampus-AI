@@ -4,3 +4,4 @@ __pycache__/
 *.pyc
 offcampus/data/store/
 *.zip
+demo/*.webm
